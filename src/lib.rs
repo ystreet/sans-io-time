@@ -151,9 +151,11 @@ impl Instant {
     /// assert_eq!(instant.checked_add(Duration::ZERO), Some(instant));
     /// ```
     pub fn checked_add(&self, duration: Duration) -> Option<Instant> {
-        let dur_nanos: i64 = duration.as_nanos().try_into().ok()?;
-        let nanos = self.nanos.checked_add(dur_nanos)?;
-        Some(Self { nanos })
+        let nanos = i128::from(self.nanos) + i128::try_from(duration.as_nanos()).ok()?;
+
+        Some(Self {
+            nanos: nanos.try_into().ok()?,
+        })
     }
 
     /// Returns the result of `self - duration` if the result can be represented by the underlying
@@ -170,9 +172,11 @@ impl Instant {
     /// assert_eq!(instant.checked_sub(Duration::ZERO), Some(instant));
     /// ```
     pub fn checked_sub(&self, duration: Duration) -> Option<Instant> {
-        let dur_nanos: i64 = duration.as_nanos().try_into().ok()?;
-        let nanos = self.nanos.checked_sub(dur_nanos)?;
-        Some(Self { nanos })
+        let nanos = i128::from(self.nanos) - i128::try_from(duration.as_nanos()).ok()?;
+
+        Some(Self {
+            nanos: nanos.try_into().ok()?,
+        })
     }
 
     /// Construct an [`Instant`] from a `std::time::Instant` based on its the elapsed time.
@@ -437,6 +441,22 @@ mod tests {
             Instant::from_nanos(i64::MAX).duration_since(Instant::from_nanos(i64::MIN)),
             Duration::from_nanos(u64::MAX)
         );
+    }
+
+    #[test]
+    fn checked_add_and_sub_beyond_i64() {
+        let duration = Duration::from_nanos(u64::MAX);
+
+        assert_eq!(
+            Instant::from_nanos(i64::MAX).checked_sub(duration),
+            Some(Instant::from_nanos(i64::MIN))
+        );
+        assert_eq!(
+            Instant::from_nanos(i64::MIN).checked_add(duration),
+            Some(Instant::from_nanos(i64::MAX))
+        );
+        assert_eq!(Instant::from_nanos(0).checked_add(duration), None);
+        assert_eq!(Instant::from_nanos(0).checked_sub(duration), None);
     }
 
     #[test]
