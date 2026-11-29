@@ -278,15 +278,20 @@ impl Instant {
     ///
     /// // The resulting std_instant should be 1 second after base
     /// assert!(std_instant.duration_since(base) == Duration::from_secs(1));
+    ///
+    /// // Negative instants lie before the base
+    /// let earlier = Instant::from_nanos(-1_000_000_000).to_std(base);
+    /// assert!(base.duration_since(earlier) == Duration::from_secs(1));
     /// ```
     #[cfg(feature = "std")]
     pub fn to_std(&self, base_instant: ::std::time::Instant) -> ::std::time::Instant {
-        let duration_since = ::core::time::Duration::from_nanos(
-            self.nanos
-                .try_into()
-                .expect("Elapsed time too large to fit into Duration"),
-        );
-        base_instant + duration_since
+        let distance = ::core::time::Duration::from_nanos(self.nanos.unsigned_abs());
+
+        if self.nanos >= 0 {
+            base_instant + distance
+        } else {
+            base_instant - distance
+        }
     }
 
     /// Convert this [`Instant`] to a `std::time::SystemTime` using a base system time.
@@ -310,15 +315,20 @@ impl Instant {
     ///
     /// // The resulting sys_time should be 1 second after base
     /// assert!(sys_time.duration_since(base).unwrap() == Duration::from_secs(1));
+    ///
+    /// // Negative instants lie before the base
+    /// let earlier = Instant::from_nanos(-1_000_000_000).to_system(base);
+    /// assert!(base.duration_since(earlier).unwrap() == Duration::from_secs(1));
     /// ```
     #[cfg(feature = "std")]
     pub fn to_system(&self, base_system_time: ::std::time::SystemTime) -> ::std::time::SystemTime {
-        let duration_since = ::core::time::Duration::from_nanos(
-            self.nanos
-                .try_into()
-                .expect("Elapsed time too large to fit into Duration"),
-        );
-        base_system_time + duration_since
+        let distance = ::core::time::Duration::from_nanos(self.nanos.unsigned_abs());
+
+        if self.nanos >= 0 {
+            base_system_time + distance
+        } else {
+            base_system_time - distance
+        }
     }
 }
 
