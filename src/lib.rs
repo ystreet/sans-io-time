@@ -122,13 +122,14 @@ impl Instant {
     /// assert_eq!(earlier.checked_duration_since(earlier), Some(Duration::ZERO));
     /// ```
     pub fn checked_duration_since(&self, earlier: Instant) -> Option<Duration> {
-        self.nanos.checked_sub(earlier.nanos).and_then(|nanos| {
-            if nanos < 0 {
-                None
-            } else {
-                Some(Duration::from_nanos(nanos as u64))
-            }
-        })
+        if self.nanos < earlier.nanos {
+            return None;
+        }
+
+        // The difference of two `i64`s always fits into a `u64`.
+        Some(Duration::from_nanos(
+            self.nanos.wrapping_sub(earlier.nanos) as u64
+        ))
     }
 
     /// The amount of time elapsed since an earlier [`Instant`], or `0`.
@@ -412,6 +413,20 @@ mod tests {
         let mut new = base;
         new -= Duration::from_secs(1);
         assert_eq!(new, Instant::from_nanos(222_333_444));
+    }
+
+    #[test]
+    fn duration_since_beyond_i64() {
+        let earlier = Instant::from_nanos(-1);
+        let later = Instant::from_nanos(i64::MAX);
+        let expected = Duration::from_nanos(i64::MAX as u64 + 1);
+
+        assert_eq!(later.checked_duration_since(earlier), Some(expected));
+        assert_eq!(later - earlier, expected);
+        assert_eq!(
+            Instant::from_nanos(i64::MAX).duration_since(Instant::from_nanos(i64::MIN)),
+            Duration::from_nanos(u64::MAX)
+        );
     }
 
     #[test]
