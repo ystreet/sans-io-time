@@ -175,7 +175,38 @@ impl Instant {
         Some(Self { nanos })
     }
 
-    /// Construct an [`Instant`] from a `std::time::Instant` based on its the elapsed time.
+    /// Construct an [`Instant`] from a `std::time::Instant` based on a base instant.
+    ///
+    /// This is the lossless inverse of [`Instant::to_std`]. The base `std::time::Instant` is mapped to
+    /// `Instant::ZERO` and the returned [`Instant`] is the signed distance `instant` is from `base_instant`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// # use sans_io_time::Instant;
+    /// # use core::time::Duration;
+    /// let base = std::time::Instant::now();
+    /// let later = base + Duration::from_secs(1);
+    ///
+    /// assert_eq!(Instant::from_std(later, base), Instant::from_nanos(1_000_000_000));
+    /// assert_eq!(Instant::from_std(base, later), Instant::from_nanos(-1_000_000_000));
+    /// assert_eq!(Instant::from_std(later, base).to_std(base), later);
+    /// ```
+    #[cfg(feature = "std")]
+    pub fn from_std(instant: ::std::time::Instant, base_instant: ::std::time::Instant) -> Self {
+        let nanos = |d: ::core::time::Duration| -> i64 {
+            d.as_nanos()
+                .try_into()
+                .expect("Elapsed time too large to fit into Instant")
+        };
+
+        match instant.checked_duration_since(base_instant) {
+            Some(after) => Self::from_nanos(nanos(after)),
+            None => Self::from_nanos(-nanos(base_instant.duration_since(instant))),
+        }
+    }
+
+    /// Construct an [`Instant`] from a `std::time::Instant` based on its elapsed time.
     ///
     /// Can be used if you have a base `std::time::Instant` where you can create [`Instant`]s as
     /// needed.
@@ -190,10 +221,10 @@ impl Instant {
     /// # use core::time::Duration;
     /// let std_instant = std::time::Instant::now();
     /// std::thread::sleep(Duration::from_secs(1));
-    /// assert!(Instant::from_std(std_instant) >= Instant::from_nanos(1_000_000_000));
+    /// assert!(Instant::from_std_elapsed(std_instant) >= Instant::from_nanos(1_000_000_000));
     /// ```
     #[cfg(feature = "std")]
-    pub fn from_std(instant: ::std::time::Instant) -> Self {
+    pub fn from_std_elapsed(instant: ::std::time::Instant) -> Self {
         let elapsed = instant.elapsed();
         Self {
             nanos: elapsed
